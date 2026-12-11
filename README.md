@@ -40,6 +40,177 @@ C3 小电视 → P4 触控面板 → 具身智能小车：一条自然语言指�
 
 ---
 
+## 🚀 快速上手
+
+前置：树莓派（已在 Pi 5 / Debian 12 / Python 3.11 验证）+ `sudo apt install -y mosquitto mosquitto-clients`。
+
+```bash
+git clone <本仓地址> /home/pi/cooperate/pihub && cd /home/pi/cooperate/pihub
+python3 -m venv .venv && .venv/bin/pip install -r requirements.txt
+cp .env.example .env && chmod 600 .env      # 填企微凭据、设备 IP、http_allow
+.venv/bin/python core/init_db.py && mkdir -p logs
+
+# 最简：只给本机服务用（不接外部设备）
+sudo cp config/mosquitto-localonly.conf /etc/mosquitto/conf.d/pihub.conf
+sudo systemctl restart mosquitto
+
+sudo cp systemd/*.service devices/*/systemd/*.service /etc/systemd/system/
+sudo systemctl daemon-reload
+sudo systemctl enable --now pihub-api pihub-devctl pihub-monitor pihub-wecom-bot
+./acceptance_s9.sh check
+```
+
+🔴 **`http_allow` 默认只含 `127.0.0.1`**，照抄不改 ⇒ 设备取数 **403**，
+而返回体为空（屏幕只表现为"一直空白"，看不出是权限问题）。
+必须写成 `http_allow=127.0.0.1,<你的设备IP>`。
+
+- **接外部设备**（TLS + 双向证书 + ACL）是**一整套**，缺一样 mosquitto 就起不来：
+  见 [`config/mosquitto-pihub.conf`](config/mosquitto-pihub.conf) 与
+  [DEPLOY.md §5](deploy/DEPLOY.md#5-mosquittobroker)。
+- **从零部署的完整步骤**（证书生成、白名单、设备适配器）：
+  [DEPLOY.md §11 复现步骤](deploy/DEPLOY.md#11-复现步骤从零到跑起来)。
+- **接 ESP32-P4 面板（可选）**：[`devices/p4/README.md`](devices/p4/README.md)；
+  主题 / 报文 / 超时契约在 P4 仓：
+  [`docs/mqtt-contract.md`](https://github.com/Ly-Systems-Lab/Agent-Ops-P4-Terminal/blob/main/docs/mqtt-contract.md)。
+
+---
+
+## 🔄 逻辑闭环
+
+一条指令从 Agent 到设备、再从设备回到 Agent，必须**首尾相接**。
+下图之外的事（谁下指令、Agent 怎么想）不归数据面管。
+
+```mermaid
+sequenceDiagram
+    participant A as Agent
+    participant B as MQTT broker
+    participant H as 适配器
+    participant D as 端侧设备
+
+    A->>B: hub/command/设备  {v, id, cmd}
+    B->>H: 订阅投递（QoS 1）
+    H->>D: 转成设备协议（HTTP / MQTT）
+    D-->>H: ack / done / 状态
+    H-->>B: hub/command/设备/ack
+    B-->>A: 回执
+```
+
+| 环节 | 靠什么闭环 | 断了会怎样 |
+|---|---|---|
+| 指令下发 | QoS 1 + 同一 `id` 去重 | 网络重试不会让设备执行两次 |
+| 设备执行 | 设备侧回执（ack / done） | 拿不到回执 ⇒ 明确报超时，不假装成功 |
+| 状态回传 | P4 的 `hub/device/p4/status` 置 retained | 新订阅者立刻拿到最后状态 |
+| 进程存活 | systemd `Restart=always` + 退避重连 | 单个服务挂掉不影响其它链路 |
+| 设备自治 | 固件不依赖总线存活 | 总线断了，设备仍能做本来会做的事 |
+
+**三条流，各自独立**：告警（上游 → 推送）、指令（入口 → 设备）、回执（设备 → 入口）。
+通过 MQTT 解耦，任一端重连不影响其它。
+
+**反控是同一条闭环的另一半，而且不只属于 Pi 侧。** 任何持有独立凭据的接入方 ——
+另一台电脑上的 Agent、你自己的服务 —— 都能按 broker 授权的范围指挥端侧设备。
+**能力边界由 ACL 决定，不由接入方的自觉决定**：一套独立证书、一个独立角色、
+一段按主题收窄的授权，缺一样都做不了。见 **[win-agent/](win-agent/)**。
+
+> 逐环详解、可靠性机制清单与架构边界：**[docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)**。
+
+---
+
+## 🔌 异构接入：按能力适配，不按型号
+
+接什么设备，这个仓不讲型号，讲**能力**：本地网络里够得着、能双向各说一句话，就能成为一个节点。
+
+| 节点 | 硬件 | 角色 | 接入方式 |
+|---|---|---|---|
+| 中枢 | 树莓派 5 · 8G | broker + `monitor` / `notify` + 插件宿主 | 本机 |
+| 具身终端 | 树莓派 5 · 2G | 小车的车控机：订阅命令、执行、回执 | MQTT |
+| 人机界面 | ESP32-P4 | 屏 / 触 / 声 | MQTT + mTLS |
+| 输出终端 | ESP32-C3 小电视 | 取数与显示 | 设备 HTTP；插件挂总线 |
+| Agent 宿主 | Windows PC | 指令源、重算力执行 | MQTT（`win-agent`） |
+
+**同一块树莓派在表里可以是两个角色** —— 算力档位和承担的角色是两轴，不是一根；
+中枢也不是特权机器，它只是「额外跑了一个 broker 的节点」。
+
+**接入协议不止一种 —— 同一台设备，设备侧和总线侧可以是两段。**
+小电视那台单核、内存和性能都压得很紧，固件索性没有 MQTT 客户端：取数是 HTTP、控制也是 HTTP。
+但它在总线上并不缺席：Pi 侧的插件收 `hub/command/smalltv` 的指令，翻译成 HTTP 送进设备；
+同一批股票告警则完全走总线 —— `monitor` 发 `hub/alert/stock/*`，底座 `notify` 投递到出口，与这台设备无关。
+**MQTT 是主干，不是唯一入口** —— 最后一跳用什么形状，由设备能承受什么决定，插件负责翻译。
+这就是「按能力适配」：不是让设备来适配我们。
+
+**门槛不是算力，是开放性。** 只认厂商云 API 的设备、没有 IP 的设备，不是接不进来，
+而是接在网关节点后面（网关本身就是上面某一格）。算力再强，厂商锁死就进不来；
+算力再小，只要可编程就进得去 —— MCU 级和 PC 级用的是同一套契约。
+
+**判据**：本地可达 + 能收一条指令、回一条回执。
+
+---
+
+## 🧩 底座形态：四层，依赖只有一个方向
+
+先看结构，再看规则 —— 这一节讲**拆成什么样**，以及打包时边界落在哪。
+
+| 层 | 装什么 | 换掉它，谁受影响 |
+|---|---|---|
+| **总线** | MQTT broker + 按主题收窄的 ACL | 所有接入方 —— 这是唯一的公共面 |
+| **核心** | `mqtt_guard`（回调异常兜底）、`monitor`（轮询与告警产出）、`notify`（把事推出去）、配置与库 | 没有它照常收发，只是没人看门、没人报事 |
+| **设备插件** | `devices/<name>/`：主题、指令解析、回执渲染、凭据、systemd 单元 | 只有它自己 |
+| **入口 / 出口** | 人与 Agent 打交道的那一侧：把话递给 Agent、以及 Agent 主动说话 —— **两者可以是同一个地方** | 只有它自己 |
+
+### 底座怎么打包
+
+**[`docker/`](docker/) 只打底座**：镜像里装 `core/`，不装 `devices/`、不装任何 bot、
+不装 `api(5000)` 与 `devctl`，**也不装入口和出口**。落地方案（Dockerfile / compose /
+systemd 第二等 / 冒烟脚本 / 回滚）都在 **[docker/README.md](docker/README.md)**。
+`notify` 在镜像里（它负责把事说出来）；它的**出口**（投递命令与凭据）不在 ——
+放宿主机，或装进你自己的镜像。
+
+一道必须能过的闸：`bash docker/smoke.sh`。它断言「镜像里没有 `devices/`」
+和「`core/` 不反向 import 插件」——**只跑底座也成立，才是「一切皆插件」的证明**。
+
+<details>
+<summary>四层之间怎么耦合、入口和出口为什么可以重合（展开）</summary>
+
+**依赖只有一个方向：插件可以 import 核心，核心绝不 import 插件。**
+层与层之间不直接调用，只通过主题名（`hub/command/<设备>`、`hub/command/<设备>/ack`、
+`hub/alert/<类型>`）与核心提供的库耦合。
+
+**入口与设备可以是同一个目录里的两个角色。** 小电视的 `bot.py`（企微入口）与
+`command.py` / `http_api.py`（设备一侧）放在一起，因为它们同生共死；但在总线上分工相反 ——
+入口只往 `hub/command/<设备>` 发、只读回执，设备只订自己的主题、只回自己的 ack。
+
+**这个镜像是「无头」的：入口、出口都不进 docker。**
+容器里只放总线与核心（`core/` 全部：`mqtt_guard` / `monitor` / `notify`），
+不放任何设备，也不放任何入口或出口 —— 定位就是「一份干净的底座，几分钟搭起来」。
+设备插件、入口、出口都是使用者自己挑的部件：留在同一台机器、放进另一个容器、
+一个都不接（只跑底座），都成立。
+
+**入口和出口是同一侧的东西，而且可以重合。**
+入口 = 人把话递给 Agent 的地方；出口 = Agent 主动把话送出去的地方。
+**人在哪儿跟 Agent 交流，哪儿就可以是入口** —— 参考
+[控制面 · WeCom-Bridge](https://github.com/Ly-Systems-Lab/Agent-Ops-WeCom-Bridge) 或
+[P4 终端](https://github.com/Ly-Systems-Lab/Agent-Ops-P4-Terminal)，都是现成的入口实现。
+出口同理，换成飞书、Slack 或你自己的 App 都行。
+两者完全可以是同一个：现在这套就用企业微信**同时**当入口和出口 ——
+你在企微里跟 Agent 说话，Agent 的告警和定时推送也发回企微。
+
+**`notify` 在底座里，负责「把事说出来」；「送到哪儿」由出口决定。**
+`monitor` 轮询行情、按定时产出快照，`notify` 订阅 `hub/alert/#` 把它们渲染成人话再交出去。
+真正把消息投递到某个 App 的那条命令（当前参考实现走企业微信）不打包进镜像 ——
+放宿主机、或装进你自己的镜像，两种都成立。
+推的也不一定只是告警：定时早报、研报摘要、Agent 读完新闻再主动推一条，走的都是同一条路。
+
+**本仓不依赖任何控制面，单独就能跑。** 想让人一句话驱动设备、再收 Agent 的主动推送，
+可以配合控制面使用 —— 两个仓之间只共享约定，不互相调用。
+
+- 接一台设备：从 [`devices/_template/`](devices/_template/) 复制，填六处，起服务。
+- 只做指令源、不要设备：看 [`win-agent/`](win-agent/) 与 ACL 里的 `user win`。
+
+> 判据与六处清单：**[docs/DEVICE-PLUGIN.md](docs/DEVICE-PLUGIN.md)**。
+
+</details>
+
+---
+
 ## 📐 物理世界数据面规约
 
 > 总蓝图仓那份[《协同宣言》](https://github.com/Ly-Systems-Lab/Agent-Ops-Architecture/blob/main/docs/manifesto.md)
@@ -96,137 +267,6 @@ C3 小电视 → P4 触控面板 → 具身智能小车：一条自然语言指�
 
 ---
 
-## 🧩 底座形态：四层，依赖只有一个方向
-
-§三 讲的是**为什么要拆**；这一节讲**拆成什么样**，以及打包时边界落在哪。
-
-| 层 | 装什么 | 换掉它，谁受影响 |
-|---|---|---|
-| **总线** | MQTT broker + 按主题收窄的 ACL | 所有接入方 —— 这是唯一的公共面 |
-| **核心** | `mqtt_guard`（回调异常兜底）、`monitor`（轮询与告警产出）、`notify`（把事推出去）、配置与库 | 没有它照常收发，只是没人看门、没人报事 |
-| **设备插件** | `devices/<name>/`：主题、指令解析、回执渲染、凭据、systemd 单元 | 只有它自己 |
-| **入口 / 出口** | 人与 Agent 打交道的那一侧：把话递给 Agent、以及 Agent 主动说话 —— **两者可以是同一个地方** | 只有它自己 |
-
-**依赖只有一个方向：插件可以 import 核心，核心绝不 import 插件。**
-层与层之间不直接调用，只通过主题名（`hub/command/<设备>`、`hub/command/<设备>/ack`、
-`hub/alert/<类型>`）与核心提供的库耦合。
-
-**入口与设备可以是同一个目录里的两个角色。** 小电视的 `bot.py`（企微入口）与
-`command.py` / `http_api.py`（设备一侧）放在一起，因为它们同生共死；但在总线上分工相反 ——
-入口只往 `hub/command/<设备>` 发、只读回执，设备只订自己的主题、只回自己的 ack。
-
-**这个镜像是「无头」的：入口、出口都不进 docker。**
-容器里只放总线与核心（`core/` 全部：`mqtt_guard` / `monitor` / `notify`），
-不放任何设备，也不放任何入口或出口 —— 定位就是「一份干净的底座，几分钟搭起来」。
-设备插件、入口、出口都是使用者自己挑的部件：留在同一台机器、放进另一个容器、
-一个都不接（只跑底座），都成立。
-
-**入口和出口是同一侧的东西，而且可以重合。**
-入口 = 人把话递给 Agent 的地方；出口 = Agent 主动把话送出去的地方。
-**人在哪儿跟 Agent 交流，哪儿就可以是入口** —— 参考
-[控制面 · WeCom-Bridge](https://github.com/Ly-Systems-Lab/Agent-Ops-WeCom-Bridge) 或
-[P4 终端](https://github.com/Ly-Systems-Lab/Agent-Ops-P4-Terminal)，都是现成的入口实现。
-出口同理，换成飞书、Slack 或你自己的 App 都行。
-两者完全可以是同一个：现在这套就用企业微信**同时**当入口和出口 ——
-你在企微里跟 Agent 说话，Agent 的告警和定时推送也发回企微。
-
-**`notify` 在底座里，负责「把事说出来」；「送到哪儿」由出口决定。**
-`monitor` 轮询行情、按定时产出快照，`notify` 订阅 `hub/alert/#` 把它们渲染成人话再交出去。
-真正把消息投递到某个 App 的那条命令（当前参考实现走企业微信）不打包进镜像 ——
-放宿主机、或装进你自己的镜像，两种都成立。
-推的也不一定只是告警：定时早报、研报摘要、Agent 读完新闻再主动推一条，走的都是同一条路。
-
-**本仓不依赖任何控制面，单独就能跑。** 想让人一句话驱动设备、再收 Agent 的主动推送，
-可以配合控制面使用 —— 两个仓之间只共享约定，不互相调用。
-
-- 接一台设备：从 [`devices/_template/`](devices/_template/) 复制，填六处，起服务。
-- 只做指令源、不要设备：看 [`win-agent/`](win-agent/) 与 ACL 里的 `user win`。
-
-> 判据与六处清单：**[docs/DEVICE-PLUGIN.md](docs/DEVICE-PLUGIN.md)**。
-
-### 底座怎么打包
-
-**[`docker/`](docker/) 只打底座**：镜像里装 `core/`，不装 `devices/`、不装任何 bot、
-不装 `api(5000)` 与 `devctl`，**也不装入口和出口**。落地方案（Dockerfile / compose /
-systemd 第二等 / 冒烟脚本 / 回滚）都在 **[docker/README.md](docker/README.md)**。
-`notify` 在镜像里（它负责把事说出来）；它的**出口**（投递命令与凭据）不在 ——
-放宿主机，或装进你自己的镜像。
-
-一道必须能过的闸：`bash docker/smoke.sh`。它断言「镜像里没有 `devices/`」
-和「`core/` 不反向 import 插件」——**只跑底座也成立，才是「一切皆插件」的证明**。
-
----
-
-## 🔌 异构接入：按能力适配，不按型号
-
-接什么设备，这个仓不讲型号，讲**能力**：本地网络里够得着、能双向各说一句话，就能成为一个节点。
-
-| 节点 | 硬件 | 角色 | 接入方式 |
-|---|---|---|---|
-| 中枢 | 树莓派 5 · 8G | broker + `monitor` / `notify` + 插件宿主 | 本机 |
-| 具身终端 | 树莓派 5 · 2G | 小车的车控机：订阅命令、执行、回执 | MQTT |
-| 人机界面 | ESP32-P4 | 屏 / 触 / 声 | MQTT + mTLS |
-| 输出终端 | ESP32-C3 小电视 | 取数与显示 | 设备 HTTP；插件挂总线 |
-| Agent 宿主 | Windows PC | 指令源、重算力执行 | MQTT（`win-agent`） |
-
-**同一块树莓派在表里可以是两个角色** —— 算力档位和承担的角色是两轴，不是一根；
-中枢也不是特权机器，它只是「额外跑了一个 broker 的节点」。
-
-**接入协议不止一种 —— 同一台设备，设备侧和总线侧可以是两段。**
-小电视那台单核、内存和性能都压得很紧，固件索性没有 MQTT 客户端：取数是 HTTP、控制也是 HTTP。
-但它在总线上并不缺席：Pi 侧的插件收 `hub/command/smalltv` 的指令，翻译成 HTTP 送进设备；
-同一批股票告警则完全走总线 —— `monitor` 发 `hub/alert/stock/*`，底座 `notify` 投递到出口，与这台设备无关。
-**MQTT 是主干，不是唯一入口** —— 最后一跳用什么形状，由设备能承受什么决定，插件负责翻译。
-这就是「按能力适配」：不是让设备来适配我们。
-
-**门槛不是算力，是开放性。** 只认厂商云 API 的设备、没有 IP 的设备，不是接不进来，
-而是接在网关节点后面（网关本身就是上面某一格）。算力再强，厂商锁死就进不来；
-算力再小，只要可编程就进得去 —— MCU 级和 PC 级用的是同一套契约。
-
-**判据**：本地可达 + 能收一条指令、回一条回执。
-
----
-
-## 🔄 逻辑闭环
-
-一条指令从 Agent 到设备、再从设备回到 Agent，必须**首尾相接**。
-下图之外的事（谁下指令、Agent 怎么想）不归数据面管。
-
-```mermaid
-sequenceDiagram
-    participant A as Agent
-    participant B as MQTT broker
-    participant H as 适配器
-    participant D as 端侧设备
-
-    A->>B: hub/command/设备  {v, id, cmd}
-    B->>H: 订阅投递（QoS 1）
-    H->>D: 转成设备协议（HTTP / MQTT）
-    D-->>H: ack / done / 状态
-    H-->>B: hub/command/设备/ack
-    B-->>A: 回执
-```
-
-| 环节 | 靠什么闭环 | 断了会怎样 |
-|---|---|---|
-| 指令下发 | QoS 1 + 同一 `id` 去重 | 网络重试不会让设备执行两次 |
-| 设备执行 | 设备侧回执（ack / done） | 拿不到回执 ⇒ 明确报超时，不假装成功 |
-| 状态回传 | P4 的 `hub/device/p4/status` 置 retained | 新订阅者立刻拿到最后状态 |
-| 进程存活 | systemd `Restart=always` + 退避重连 | 单个服务挂掉不影响其它链路 |
-| 设备自治 | 固件不依赖总线存活 | 总线断了，设备仍能做本来会做的事 |
-
-**三条流，各自独立**：告警（上游 → 推送）、指令（入口 → 设备）、回执（设备 → 入口）。
-通过 MQTT 解耦，任一端重连不影响其它。
-
-**反控是同一条闭环的另一半，而且不只属于 Pi 侧。** 任何持有独立凭据的接入方 ——
-另一台电脑上的 Agent、你自己的服务 —— 都能按 broker 授权的范围指挥端侧设备。
-**能力边界由 ACL 决定，不由接入方的自觉决定**：一套独立证书、一个独立角色、
-一段按主题收窄的授权，缺一样都做不了。见 **[win-agent/](win-agent/)**。
-
-> 逐环详解、可靠性机制清单与架构边界：**[docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)**。
-
----
-
 ## ⚠️ 物理安全与边界（Boundaries & Safety）
 
 **这一节不是免责声明，是使用前提。** 与物理世界交互，先把边界划清楚。
@@ -251,41 +291,6 @@ sequenceDiagram
    软件协议（包括本仓）**不是安全回路** —— 急停是任何软件都无法替代的最后防线。
 
 > 安全边界、ACL 全文与加固路线：**[docs/SECURITY.md](docs/SECURITY.md)**。
-
----
-
-## 🚀 快速上手
-
-前置：树莓派（已在 Pi 5 / Debian 12 / Python 3.11 验证）+ `sudo apt install -y mosquitto mosquitto-clients`。
-
-```bash
-git clone <本仓地址> /home/pi/cooperate/pihub && cd /home/pi/cooperate/pihub
-python3 -m venv .venv && .venv/bin/pip install -r requirements.txt
-cp .env.example .env && chmod 600 .env      # 填企微凭据、设备 IP、http_allow
-.venv/bin/python core/init_db.py && mkdir -p logs
-
-# 最简：只给本机服务用（不接外部设备）
-sudo cp config/mosquitto-localonly.conf /etc/mosquitto/conf.d/pihub.conf
-sudo systemctl restart mosquitto
-
-sudo cp systemd/*.service devices/*/systemd/*.service /etc/systemd/system/
-sudo systemctl daemon-reload
-sudo systemctl enable --now pihub-api pihub-devctl pihub-monitor pihub-wecom-bot
-./acceptance_s9.sh check
-```
-
-🔴 **`http_allow` 默认只含 `127.0.0.1`**，照抄不改 ⇒ 设备取数 **403**，
-而返回体为空（屏幕只表现为"一直空白"，看不出是权限问题）。
-必须写成 `http_allow=127.0.0.1,<你的设备IP>`。
-
-- **接外部设备**（TLS + 双向证书 + ACL）是**一整套**，缺一样 mosquitto 就起不来：
-  见 [`config/mosquitto-pihub.conf`](config/mosquitto-pihub.conf) 与
-  [DEPLOY.md §5](deploy/DEPLOY.md#5-mosquittobroker)。
-- **从零部署的完整步骤**（证书生成、白名单、P4 适配器）：
-  [DEPLOY.md §11 复现步骤](deploy/DEPLOY.md#11-复现步骤从零到跑起来)。
-- **接 ESP32-P4 面板**：[`devices/p4/README.md`](devices/p4/README.md)；
-  主题 / 报文 / 超时契约在 P4 仓：
-  [`docs/mqtt-contract.md`](https://github.com/Ly-Systems-Lab/Agent-Ops-P4-Terminal/blob/main/docs/mqtt-contract.md)。
 
 ---
 
