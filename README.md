@@ -2,7 +2,7 @@
 
 **基于 MQTT 的边缘通信底座 —— 指令下行到设备，事件上行给 Agent 与人。**
 
-🔗 **AO 系统** · [🔌 数据面（本仓）](https://github.com/Ly-Systems-Lab/Agent-Ops-Edge-Hub) · [🔭 总蓝图 · Architecture](https://github.com/Ly-Systems-Lab/Agent-Ops-Architecture) · [🧠 控制面 · WeCom-Bridge](https://github.com/Ly-Systems-Lab/Agent-Ops-WeCom-Bridge)
+🔗 **AO 系统** · [🔌 数据面（本仓）](https://github.com/Ly-Systems-Lab/Agent-Ops-Edge-Hub) · [🔭 总蓝图 · Architecture](https://github.com/Ly-Systems-Lab/Agent-Ops-Architecture) · [🧠 控制面 · Nexus](https://github.com/Ly-Systems-Lab/Agent-Ops-Nexus)
 
 > **🎯 一句话定位：总线是主干道，其余都是路上的车。**
 
@@ -22,7 +22,7 @@
 | 仓 | 角色 | 一句话 | 状态 |
 |---|---|---|---|
 | **本仓** · [`Agent-Ops-Edge-Hub`](https://github.com/Ly-Systems-Lab/Agent-Ops-Edge-Hub) | **数据面** · Agent ⇄ 物理世界 | 基于 MQTT 的边缘通信底座：指令下行到设备，事件上行给 Agent 与人 | 已公开 |
-| [`Agent-Ops-WeCom-Bridge`](https://github.com/Ly-Systems-Lab/Agent-Ops-WeCom-Bridge) | **控制面** · 人 ⇄ Agent | 把企业微信变成 Agent 的调度台：流式交互、进度管控、权限拦截 | 已公开 |
+| [`Agent-Ops-Nexus`](https://github.com/Ly-Systems-Lab/Agent-Ops-Nexus) | **控制面** · 人 ⇄ Agent | 把企业微信变成 Agent 的调度台：流式交互、进度管控、权限拦截 | 已公开 |
 | [`Agent-Ops-Architecture`](https://github.com/Ly-Systems-Lab/Agent-Ops-Architecture) | **总蓝图** | 分布式 Agent 编排规范：跨越数字与物理边界；《协同宣言》与人机协同约定 | 已公开 |
 
 **控制面与数据面彻底解耦** —— 两个仓之间不互相调用，只共享同一套约定
@@ -187,7 +187,7 @@ systemd 第二等 / 冒烟脚本 / 回滚）都在 **[docker/README.md](docker/R
 **入口和出口是同一侧的东西，而且可以重合。**
 入口 = 人把话递给 Agent 的地方；出口 = Agent 主动把话送出去的地方。
 **人在哪儿跟 Agent 交流，哪儿就可以是入口** —— 参考
-[控制面 · WeCom-Bridge](https://github.com/Ly-Systems-Lab/Agent-Ops-WeCom-Bridge) 或
+[控制面 · Nexus](https://github.com/Ly-Systems-Lab/Agent-Ops-Nexus) 或
 [P4 终端](https://github.com/Ly-Systems-Lab/Agent-Ops-P4-Terminal)，都是现成的入口实现。
 出口同理，换成飞书、Slack 或你自己的 App 都行。
 两者完全可以是同一个：现在这套就用企业微信**同时**当入口和出口 ——

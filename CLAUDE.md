@@ -4,7 +4,7 @@
 >
 > | 面 | 仓名 | 状态 |
 > |---|---|---|
-> | 控制面 | `Agent-Ops-WeCom-Bridge` | 已公开（**曾用名 `Agent-Ops-Console`**） |
+> | 控制面 | `Agent-Ops-Nexus` | 已公开（**曾用名 `Agent-Ops-Console` / `Agent-Ops-WeCom-Bridge`**） |
 > | **数据面** | **`Agent-Ops-Edge-Hub`** | 👈 本仓 |
 > | 总蓝图 | `Agent-Ops-Architecture` | 已公开（只有文档） |
 >
@@ -36,7 +36,7 @@
 | P4 ↔ OpenClaw 桥接适配器本身 | [`devices/p4/README.md`](./devices/p4/README.md) |
 | 指令源侧客户端（Windows Agent 反控设备） | [`win-agent/README.md`](./win-agent/README.md) |
 | 企微接入教程（纯教程，非全量代码） | [`ai-agent-wecom/README.md`](./ai-agent-wecom/README.md) |
-| 控制面（企微 ⇄ Claude Code） | 另一个仓：`Agent-Ops-WeCom-Bridge` |
+| 控制面（企微 ⇄ Claude Code） | 另一个仓：`Agent-Ops-Nexus` |
 
 > 维护者注：本文件只索引**随仓发布**的文件。内部规划、交接台账与脱敏记录不放进本仓，
 > 这里也不指向它们 —— 公开镜像里不该出现死链。

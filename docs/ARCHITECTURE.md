@@ -10,7 +10,7 @@
 ```mermaid
 flowchart LR
     H(("👤 人"))
-    C["控制面<br/>WeCom-Bridge"]
+    C["控制面<br/>Nexus"]
     A["Agent<br/>工作区 + 记忆 + 大脑"]
     D["数据面 · 本仓<br/>MQTT 总线 + 适配器"]
     P["端侧设备<br/>小电视 · 面板 · 小车"]
@@ -23,7 +23,7 @@ flowchart LR
 
 | 面 | 仓 | 管什么 |
 |---|---|---|
-| **控制面** | [`Agent-Ops-WeCom-Bridge`](https://github.com/Ly-Systems-Lab/Agent-Ops-WeCom-Bridge) | 把企微当作 Agent 的入口：消息 ⇄ Claude Code / OpenClaw |
+| **控制面** | [`Agent-Ops-Nexus`](https://github.com/Ly-Systems-Lab/Agent-Ops-Nexus) | 把企微当作 Agent 的入口：消息 ⇄ Claude Code / OpenClaw |
 | **数据面（本仓）** | [`Agent-Ops-Edge-Hub`](https://github.com/Ly-Systems-Lab/Agent-Ops-Edge-Hub) | 把 MQTT 当作设备的入口：指令 ⇄ 端侧设备 |
 | 总蓝图 | [`Agent-Ops-Architecture`](https://github.com/Ly-Systems-Lab/Agent-Ops-Architecture) | 只放架构文档与人机协同基准 |
 
