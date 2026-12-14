@@ -1,0 +1,23 @@
+{
+  "device_id": "phone-01",
+  "broker": {
+    "url": "mqtts://broker.example:8883",
+    "ca": "/root/.dsh/agent-ops/ca.crt",
+    "cert": "/root/.dsh/agent-ops/phone-01.crt",
+    "key": "/root/.dsh/agent-ops/phone-01.key",
+    "rejectUnauthorized": true,
+    "username": "",
+    "password": ""
+  },
+  "topics": {
+    "command": "hub/command/phone-01",
+    "ack": "hub/command/phone-01/ack",
+    "status": "hub/device/phone-01/status"
+  },
+  "limits": {
+    "max_prompt_bytes": 16384,
+    "max_result_bytes": 32768,
+    "max_runtime_ms": 300000,
+    "ack_dedup_ms": 600000
+  }
+}

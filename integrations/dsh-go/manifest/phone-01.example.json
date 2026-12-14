@@ -1,0 +1,60 @@
+{
+  "schema": "ao.device/v1",
+  "id": "phone-01",
+  "kind": "agent",
+  "runtime": "dsh",
+  "platform": "android",
+  "transport": "mqtt",
+  "topics": {
+    "command": "hub/command/phone-01",
+    "ack": "hub/command/phone-01/ack",
+    "status": "hub/device/phone-01/status"
+  },
+  "commands": {
+    "ask": {
+      "arg": "text",
+      "timeout_ms": 300000,
+      "max_bytes": 16384
+    },
+    "status": {
+      "timeout_ms": 10000
+    },
+    "stop": {
+      "timeout_ms": 10000
+    }
+  },
+  "ack": {
+    "stages": [
+      "accepted",
+      "done",
+      "failed"
+    ],
+    "terminal": [
+      "done",
+      "failed"
+    ]
+  },
+  "presence": {
+    "retained": true,
+    "lwt": true,
+    "stale_after_ms": 90000
+  },
+  "limits": {
+    "max_prompt_bytes": 16384,
+    "max_result_bytes": 32768,
+    "max_runtime_ms": 300000,
+    "concurrency": 1
+  },
+  "versions": {
+    "adapter": "0.3.0",
+    "dsh_go": "1.9.0",
+    "dsh": "0.3.0-rc.1"
+  },
+  "capabilities": [
+    "ask",
+    "status",
+    "stop"
+  ],
+  "install": "dsh plugin --profile web add <适配层目录>",
+  "support": "适配层问题 → AO 仓；dsh-Go 本体问题 → 上游"
+}

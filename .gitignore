@@ -60,3 +60,10 @@ desktop.ini
 *.bak.*
 *.bak
 *~
+
+# ---- integrations：本地配置 / 测试证书 ----
+integrations/**/config.json
+integrations/**/test-certs/
+
+# ---- 入网包产物（含私钥与明文口令）----
+integrations/dsh-go/enroll/out/

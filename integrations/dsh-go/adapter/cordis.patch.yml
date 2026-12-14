@@ -1,0 +1,5 @@
+# 装进 dsh-Go 的 profile 时插入本插件。
+#   dsh plugin --profile web add <本目录>
+- insert:
+    - id: agent-ops-dsh-go-adapter
+      name: "@agent-ops/dsh-go-adapter"

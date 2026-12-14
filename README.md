@@ -126,6 +126,7 @@ sequenceDiagram
 | 人机界面 | ESP32-P4 | 屏 / 触 / 声 | MQTT + mTLS |
 | 输出终端 | ESP32-C3 小电视 | 取数与显示 | 设备 HTTP；插件挂总线 |
 | Agent 宿主 | Windows PC | 指令源、重算力执行 | MQTT（`win-agent`） |
+| Agent 端点 | Android 手机 · dsh-Go | 远端 DSH：收指令、跑 `ask`、回执、报状态 | MQTT + mTLS（[`integrations/dsh-go/`](integrations/dsh-go/)） |
 
 **同一块树莓派在表里可以是两个角色** —— 算力档位和承担的角色是两轴，不是一根；
 中枢也不是特权机器，它只是「额外跑了一个 broker 的节点」。
@@ -140,6 +141,10 @@ sequenceDiagram
 **门槛不是算力，是开放性。** 只认厂商云 API 的设备、没有 IP 的设备，不是接不进来，
 而是接在网关节点后面（网关本身就是上面某一格）。算力再强，厂商锁死就进不来；
 算力再小，只要可编程就进得去 —— MCU 级和 PC 级用的是同一套契约。
+
+**Agent 也可以长在别人的运行时里。** 手机上的 DSH（dsh-Go）通过一个**只跑在上游公开扩展点上、
+不改上游源码**的插件接入总线：主动出站连 broker、收 `ask` / `status` / `stop`、回 ack、报 retained 状态。
+AO 侧没有常驻进程 —— 删掉它，底座照常工作。见 [`integrations/`](integrations/)。
 
 **判据**：本地可达 + 能收一条指令、回一条回执。
 
@@ -302,6 +307,7 @@ systemd 第二等 / 冒烟脚本 / 回滚）都在 **[docker/README.md](docker/R
 |---|---|
 | [`core/`](core/) | **核心**：配置 / 库 / MQTT 回调兜底 / 告警产出 —— 不认识任何设备 |
 | [`devices/`](devices/) | **一台设备一个自包含目录**：`smalltv/`（C3，HTTP）、`p4/`（面板，MQTT）、`car/`（小车）；接新设备从 [`devices/_template/`](devices/_template/) 复制 |
+| [`integrations/`](integrations/) | **外部项目适配层**：只跑在上游公开扩展点上、不改上游源码；删掉它底座照常工作。当前 [`dsh-go/`](integrations/dsh-go/)：Android 手机上的 DSH 作为远端 Agent 端点（`devices/mobile/` 只是指针） |
 | [`config/`](config/) | Mosquitto 配置与 ACL 样例（**脱敏，无真实凭据**） |
 | [`systemd/`](systemd/) | 核心服务的单元；**设备单元在各自的 `devices/<name>/systemd/` 里** |
 | [`win-agent/`](win-agent/) | **指令源侧**客户端：任何持独立凭据的接入方都能安全反控端侧设备（与 `devices/p4/` 对称） |
@@ -325,6 +331,7 @@ systemd 第二等 / 冒烟脚本 / 回滚）都在 **[docker/README.md](docker/R
 | 安全边界、ACL、HTTP 加固路线 | [docs/SECURITY.md](docs/SECURITY.md) |
 | 从零部署、端口、配置键 | [deploy/DEPLOY.md](deploy/DEPLOY.md) |
 | 怎么接一台新设备（插件边界） | [docs/DEVICE-PLUGIN.md](docs/DEVICE-PLUGIN.md) |
+| 把手机上的 DSH 接成远端 Agent 端点（dsh-Go 插件） | [integrations/dsh-go/README.md](integrations/dsh-go/README.md) |
 | P4 的主题 / 报文 / 超时契约 | P4 仓 [`docs/mqtt-contract.md`](https://github.com/Ly-Systems-Lab/Agent-Ops-P4-Terminal/blob/main/docs/mqtt-contract.md) |
 | 企微机器人怎么建、怎么接 | [ai-agent-wecom/README.md](ai-agent-wecom/README.md) |
 | AO 系统的顶层设计与协同约定 | [Agent-Ops-Architecture](https://github.com/Ly-Systems-Lab/Agent-Ops-Architecture) |
