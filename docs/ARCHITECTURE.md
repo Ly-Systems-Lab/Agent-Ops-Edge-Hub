@@ -237,4 +237,4 @@ MQTT 强行套到低性能 MCU 上也**能做**，只是不划算 —— 那是�
 | 怎么接一台新设备（插件边界与六格表） | [DEVICE-PLUGIN.md](DEVICE-PLUGIN.md) |
 | P4 的主题 / 报文 / 超时契约 | P4 仓 [docs/mqtt-contract.md](https://github.com/Ly-Systems-Lab/Agent-Ops-P4-Terminal/blob/main/docs/mqtt-contract.md) |
 | 外部接入方怎么安全反控设备 | [`win-agent/`](../win-agent/) |
-| 三件套的顶层设计与协同约定 | [Agent-Ops-Architecture](https://github.com/Ly-Systems-Lab/Agent-Ops-Architecture) |
+| AO 系统的顶层设计与协同约定 | [Agent-Ops-Architecture](https://github.com/Ly-Systems-Lab/Agent-Ops-Architecture) |

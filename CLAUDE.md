@@ -1,6 +1,6 @@
 # Agent-Ops-Edge-Hub（Pi Hub 底座）· 项目工作区
 
-> **三件套里的「数据面」**（2026-10-31 用户定的对外命名）：
+> **AO 系统里的「数据面」**（2026-10-31 用户定的对外命名）：
 >
 > | 面 | 仓名 | 状态 |
 > |---|---|---|
@@ -27,7 +27,7 @@
 
 | 要找什么 | 去哪 |
 |---|---|
-| 对外门面 / 三件套位置 / 快速上手 | [`README.md`](./README.md) |
+| 对外门面 / AO 系统位置 / 快速上手 | [`README.md`](./README.md) |
 | 物理世界数据面规约（可靠 / 安全 / 隔离） | [`docs/DATA-PLANE-CHARTER.md`](./docs/DATA-PLANE-CHARTER.md) |
 | 逻辑闭环、可靠性机制、架构边界 | [`docs/ARCHITECTURE.md`](./docs/ARCHITECTURE.md) |
 | 安全边界、ACL 全文、HTTP 加固路线 | [`docs/SECURITY.md`](./docs/SECURITY.md) |

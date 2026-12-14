@@ -1,6 +1,22 @@
-# Agent-Ops-Edge-Hub
+<p align="center">
+  <a href="https://ly-systems-lab.github.io/Agent-Ops-Architecture/">
+    <img src="assets/banner.jpg" alt="AO · Edge-Hub" width="100%">
+  </a>
+</p>
 
-**基于 MQTT 的边缘通信底座 —— 指令下行到设备，事件上行给 Agent 与人。**
+<h1 align="center">Agent-Ops-Edge-Hub</h1>
+
+<p align="center"><b>基于 MQTT 的边缘通信底座 —— 指令下行到设备，事件上行给 Agent 与人</b></p>
+
+<p align="center">
+  <a href="LICENSE"><img alt="License: Apache-2.0" title="许可证：Apache-2.0" src="https://img.shields.io/badge/license-Apache--2.0-2E7D32?style=flat-square"></a>
+  <a href="docker/Dockerfile"><img alt="Python 3.11" title="运行时：Python 3.11（参考镜像与部署环境）" src="https://img.shields.io/badge/python-3.11-3776AB?style=flat-square&logo=python&logoColor=white"></a>
+  <a href="requirements.txt"><img alt="Dependencies: 4" title="第三方依赖：4 个" src="https://img.shields.io/badge/dependencies-4-lightgrey?style=flat-square"></a>
+  <a href="docs/ARCHITECTURE.md"><img alt="Transport: MQTT" title="总线：MQTT 主干道" src="https://img.shields.io/badge/transport-MQTT-660066?style=flat-square"></a>
+  <a href="docs/DEVICE-PLUGIN.md"><img alt="Devices: plug-in" title="一切皆插件：设备即自包含目录" src="https://img.shields.io/badge/devices-plug--in-blueviolet?style=flat-square"></a>
+  <a href="docker/README.md"><img alt="Docker: headless base" title="底座容器化：镜像只装 core/" src="https://img.shields.io/badge/docker-headless%20base-2496ED?style=flat-square&logo=docker&logoColor=white"></a>
+  <a href="integrations/dsh-go/README.md"><img alt="Integration: dsh-Go" title="dsh-Go 插件：手机上的 DSH 作为远端 Agent 端点" src="https://img.shields.io/badge/integration-dsh--go-0078D4?style=flat-square"></a>
+</p>
 
 🔗 **AO 系统** · [🔌 数据面（本仓）](https://github.com/Ly-Systems-Lab/Agent-Ops-Edge-Hub) · [🔭 总蓝图 · Architecture](https://github.com/Ly-Systems-Lab/Agent-Ops-Architecture) · [🧠 控制面 · Nexus](https://github.com/Ly-Systems-Lab/Agent-Ops-Nexus)
 
@@ -42,7 +58,15 @@ C3 小电视 → P4 触控面板 → 具身智能小车：一条自然语言指�
 
 ## 🚀 快速上手
 
-前置：树莓派（已在 Pi 5 / Debian 12 / Python 3.11 验证）+ `sudo apt install -y mosquitto mosquitto-clients`。
+**部署契约（人 + AI Agent 双读者）见 [`deploy/DEPLOY.md`](deploy/DEPLOY.md) §11** ——
+最小闭环在 **树莓派 5 · Debian 12 · Python 3.11** 上验证；同一条路对任意
+**Linux 主机 / 虚拟机**成立：把部署目录、运行用户、证书与环境变量换成你自己的即可。
+也可以把它交给你的 Agent 代做（见本节末尾）。
+
+前置：一台 Linux 主机（Debian/Ubuntu 系为例）+ `sudo apt install -y mosquitto mosquitto-clients python3-venv git`。
+下面以参考部署的默认值（用户 `pi`、目录 `/home/pi/cooperate/pihub`、systemd）为例 ——
+仓内 systemd 单元也按这两处写死；换目录或用户时按 [`deploy/DEPLOY.md`](deploy/DEPLOY.md) §11 末尾的
+「本机特有之处」一起替换。
 
 ```bash
 git clone <本仓地址> /home/pi/cooperate/pihub && cd /home/pi/cooperate/pihub
@@ -67,11 +91,26 @@ sudo systemctl enable --now pihub-api pihub-devctl pihub-monitor pihub-wecom-bot
 - **接外部设备**（TLS + 双向证书 + ACL）是**一整套**，缺一样 mosquitto 就起不来：
   见 [`config/mosquitto-pihub.conf`](config/mosquitto-pihub.conf) 与
   [DEPLOY.md §5](deploy/DEPLOY.md#5-mosquittobroker)。
-- **从零部署的完整步骤**（证书生成、白名单、设备适配器）：
-  [DEPLOY.md §11 复现步骤](deploy/DEPLOY.md#11-复现步骤从零到跑起来)。
+- **从零部署的完整契约**（证书生成、白名单、设备适配器）：
+  [`deploy/DEPLOY.md`](deploy/DEPLOY.md) §11 复现步骤 + §12 本仓不含哪些东西。
+- **把部署交给你的 Agent**：把本仓和 `deploy/DEPLOY.md` 交给你的 Agent（Claude Code / Codex / OpenCode / DSH 等），
+  告诉它你的环境（发行版、部署目录、运行用户、要不要接设备/企微），让它按 §11 契约替你改路径/用户、
+  生成证书与凭据、起服务，并用 `./acceptance_s9.sh check` 验收。
+  **人与 Agent 读的是同一份契约** —— 人照着敲，Agent 照着改。
 - **接 ESP32-P4 面板（可选）**：[`devices/p4/README.md`](devices/p4/README.md)；
   主题 / 报文 / 超时契约在 P4 仓：
   [`docs/mqtt-contract.md`](https://github.com/Ly-Systems-Lab/Agent-Ops-P4-Terminal/blob/main/docs/mqtt-contract.md)。
+
+### 底座怎么打包
+
+**[`docker/`](docker/) 只打底座**：镜像里装 `core/`，不装 `devices/`、不装任何 bot、
+不装 `api(5000)` 与 `devctl`，**也不装入口和出口**。落地方案（Dockerfile / compose /
+systemd 第二等 / 冒烟脚本 / 回滚）都在 **[docker/README.md](docker/README.md)**。
+`notify` 在镜像里（它负责把事说出来）；它的**出口**（投递命令与凭据）不在 ——
+放宿主机，或装进你自己的镜像。
+
+一道必须能过的闸：`bash docker/smoke.sh`。它断言「镜像里没有 `devices/`」
+和「`core/` 不反向 import 插件」——**只跑底座也成立，才是「一切皆插件」的证明**。
 
 ---
 
@@ -152,7 +191,7 @@ AO 侧没有常驻进程 —— 删掉它，底座照常工作。见 [`integrati
 
 ## 🧩 底座形态：四层，依赖只有一个方向
 
-先看结构，再看规则 —— 这一节讲**拆成什么样**，以及打包时边界落在哪。
+先看结构，再看规则 —— 这一节讲**拆成什么样**；只跑底座的打包方式见上面「快速上手 · 底座怎么打包」。
 
 | 层 | 装什么 | 换掉它，谁受影响 |
 |---|---|---|
@@ -160,17 +199,6 @@ AO 侧没有常驻进程 —— 删掉它，底座照常工作。见 [`integrati
 | **核心** | `mqtt_guard`（回调异常兜底）、`monitor`（轮询与告警产出）、`notify`（把事推出去）、配置与库 | 没有它照常收发，只是没人看门、没人报事 |
 | **设备插件** | `devices/<name>/`：主题、指令解析、回执渲染、凭据、systemd 单元 | 只有它自己 |
 | **入口 / 出口** | 人与 Agent 打交道的那一侧：把话递给 Agent、以及 Agent 主动说话 —— **两者可以是同一个地方** | 只有它自己 |
-
-### 底座怎么打包
-
-**[`docker/`](docker/) 只打底座**：镜像里装 `core/`，不装 `devices/`、不装任何 bot、
-不装 `api(5000)` 与 `devctl`，**也不装入口和出口**。落地方案（Dockerfile / compose /
-systemd 第二等 / 冒烟脚本 / 回滚）都在 **[docker/README.md](docker/README.md)**。
-`notify` 在镜像里（它负责把事说出来）；它的**出口**（投递命令与凭据）不在 ——
-放宿主机，或装进你自己的镜像。
-
-一道必须能过的闸：`bash docker/smoke.sh`。它断言「镜像里没有 `devices/`」
-和「`core/` 不反向 import 插件」——**只跑底座也成立，才是「一切皆插件」的证明**。
 
 <details>
 <summary>四层之间怎么耦合、入口和出口为什么可以重合（展开）</summary>
@@ -313,8 +341,8 @@ systemd 第二等 / 冒烟脚本 / 回滚）都在 **[docker/README.md](docker/R
 | [`win-agent/`](win-agent/) | **指令源侧**客户端：任何持独立凭据的接入方都能安全反控端侧设备（与 `devices/p4/` 对称） |
 | [`ai-agent-wecom/`](ai-agent-wecom/) | 把 AI Agent 接入企业微信的教程（可复现，含实拍） |
 | [`docs/`](docs/) | 插件契约、架构 / 安全 / 规约 |
-| [`deploy/DEPLOY.md`](deploy/DEPLOY.md) | 部署实况台账：单元、端口、配置键、设备清单 |
-| [`acceptance_s9.sh`](acceptance_s9.sh) | S9 验收脚本（只能在 Pi 上跑）；**设备专属检查在 `devices/<name>/selfcheck.sh`**，核心不认识任何设备 |
+| [`deploy/DEPLOY.md`](deploy/DEPLOY.md) | 部署实况台账 + §11 部署契约（人 + Agent 双读者）：单元、端口、配置键、设备清单 |
+| [`acceptance_s9.sh`](acceptance_s9.sh) | S9 验收脚本（只能在部署主机上跑）；**设备专属检查在 `devices/<name>/selfcheck.sh`**，核心不认识任何设备 |
 | [`.env.example`](.env.example) | 环境变量样例（**值全空**） |
 
 > ★ **`core/wecom_base.py` 是三个设备机器人共用的基类**（WS 长连接 / 心跳 / 重连退避 /

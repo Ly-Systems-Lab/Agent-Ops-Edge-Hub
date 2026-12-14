@@ -1,12 +1,12 @@
 # 物理世界数据面规约
 
-> 这是 Agent Ops 三件套里**数据面**（[`Agent-Ops-Edge-Hub`](https://github.com/Ly-Systems-Lab/Agent-Ops-Edge-Hub)）的工程规约。
+> 这是 AO 系统里**数据面**（[`Agent-Ops-Edge-Hub`](https://github.com/Ly-Systems-Lab/Agent-Ops-Edge-Hub)）的工程规约。
 >
 > 总蓝图仓那份[《协同宣言》](https://github.com/Ly-Systems-Lab/Agent-Ops-Architecture/blob/main/docs/manifesto.md)
 > 讲的是「人怎么用 AI」；这份规约讲的是另一件事：
 > **AI 的意图进入物理世界时，凭什么可信。**
 >
-> 三件套里，控制面管「谁有权让 Agent 动手」，数据面管「动手这件事本身怎么不出错、不被越权、不互相牵连」。
+> AO 系统里，控制面管「谁有权让 Agent 动手」，数据面管「动手这件事本身怎么不出错、不被越权、不互相牵连」。
 > 所以这里不重复宣言，只留三条：**可靠 · 安全 · 隔离**。
 
 ---
