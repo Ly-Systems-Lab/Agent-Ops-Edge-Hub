@@ -42,6 +42,19 @@
 
 ---
 
+## 真机实录（2026-12-14）
+
+<p align="center">
+  <a href="docs/images/phone-install.jpg"><img src="docs/images/phone-install.jpg" alt="手机 App 里 DSH 自己完成入网包安装，底部显示 AO: 在线" width="300"></a>
+  &nbsp;&nbsp;
+  <a href="docs/images/phone-engine-log.jpg"><img src="docs/images/phone-engine-log.jpg" alt="dsh-Go 本机引擎页与适配层日志：已连 mqtts 并订阅 hub/command/phone-01" width="300"></a>
+</p>
+
+- **左图**：在手机 App 里对 DSH 说一句，它自己完成入网包安装与自检（`mqttAuth=2` / `key 权限=600` / `username=1`），底部状态条显示 **`AO: 在线`**。
+- **右图**：dsh-Go 的「本机引擎」页（DSH 0.3.0-rc.1 / Node 24.22.3）与适配层日志 —— 客户端证书 + 用户名 `phone-01` + 口令，已连 `mqtts://<broker>:8883` 并订阅 `hub/command/phone-01`。
+
+---
+
 ## 快速开始
 
 1. 读 [docs/INSTALL.md](docs/INSTALL.md)，把 `adapter/` 装进手机引擎。
