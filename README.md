@@ -185,6 +185,26 @@ sequenceDiagram
 不改上游源码**的插件接入总线：主动出站连 broker、收 `ask` / `status` / `stop`、回 ack、报 retained 状态。
 AO 侧没有常驻进程 —— 删掉它，底座照常工作。见 [`integrations/`](integrations/)。
 
+### 📱 移动端 Agent 端点 · dsh-Go
+
+手机上的 **DSH**（跑在 [dsh-Go](https://github.com/ccch1mneyyy/dsh-go) 引擎里）通过一个**只跑在上游公开扩展点上的插件**
+接入总线 —— 把 **Android 手机**变成 AO 的远端 Agent 端点，补上 AO 在移动端 Agent 的空白。AO 侧没有常驻进程；
+删除或停用适配层，底座照常工作，只是少一个移动端 Agent 接入点。
+
+- **已验证（0.3.0 · 2026-12-14 真机 + 真 Pi）**：`status` / `ask` / `stop` 端到端（含 busy / interrupted）、
+  mTLS（每设备客户端证书）+ 用户名/口令、入网包（Pi 打包 → 手机侧 DSH 自己装 → 人重启引擎）、失败路径。
+- **边界**：审批 / 交接卡弹在手机上，**需要人站在手机前**（AO 无法代答）；锁屏 12 h 仅在插电、未进 Doze 条件下通过；
+  默认 300 s 长任务未真长跑；不插电 / Doze / OEM 冻结取决于引擎与 ROM 省电策略。
+- **真机实录**：[App 内安装](integrations/dsh-go/docs/images/phone-install.jpg) ·
+  [引擎日志](integrations/dsh-go/docs/images/phone-engine-log.jpg) ·
+  详情见 **[integrations/dsh-go/README.md](integrations/dsh-go/README.md)**。
+
+<p align="center">
+  <a href="integrations/dsh-go/README.md"><img src="integrations/dsh-go/docs/images/phone-install.jpg" alt="App 内安装：底部显示 AO: 在线" width="260"></a>
+  &nbsp;&nbsp;
+  <a href="integrations/dsh-go/README.md"><img src="integrations/dsh-go/docs/images/phone-engine-log.jpg" alt="dsh-Go 本机引擎页：已连 mqtts 并订阅 hub/command/phone-01" width="260"></a>
+</p>
+
 **判据**：本地可达 + 能收一条指令、回一条回执。
 
 ---
