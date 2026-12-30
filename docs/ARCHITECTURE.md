@@ -19,6 +19,7 @@ flowchart LR
     C <--> A
     A <-->|"指令 / 回执"| D
     D <-->|"mTLS + 主题 ACL"| P
+    A -.->|"直连 HTTP · token<br/>（第二传输，不经总线）"| P
 ```
 
 | 面 | 仓 | 管什么 |
@@ -110,6 +111,24 @@ P4 不仅能发消息，也能被 MQTT 反控（`music` / `aichat` / `close_all`
 ⇒ **能力边界由 ACL 决定，不由接入方的自觉决定**；想收回，改一行 ACL，
 不必去设备上动任何东西。参考实现：[`win-agent/`](../win-agent/)。
 
+### 第二条传输：直连 HTTP（点对点，不经总线）
+
+MQTT 是主干道；**直连 HTTP 是与之共存的第二条传输** —— 接入方直接对设备发
+`POST /api/control`，请求 / 回执的信封与 MQTT 主线同形（`{v,id,cmd,arg}` →
+`{v,id,cmd,ok[,closed][,error]}`），命令表、错误码也同一套；区别只在**传输与鉴权**
+（mTLS + 主题 ACL ↔ 每设备一个 Bearer token + 仅受信局域网）。
+
+| | 什么时候用 |
+|---|---|
+| **MQTT 主线** | Pi / broker 在线：多设备编排、告警上行、跨机接入、按主题收窄授权 |
+| **直连 HTTP** | 没有 Pi / Pi 关机 / 简单部署 / 手机 → 控制器 → 设备 / 直接 curl 调试 |
+
+- 它**不是本仓的一个服务**：核心不认识任何设备，本仓不中转、不代理；
+  契约在 [HTTP-DIRECT-CONTRACT.md](HTTP-DIRECT-CONTRACT.md)，参考实现在设备固件里
+  （P4 的 `brookesia_http_control` 组件，开机常驻）。
+- 它与 MQTT 命令进**同一个执行器队列**（P4 参考实现），从 HTTP 进来的命令**不**发 MQTT ack。
+- 没有 Pi 也能控；反过来，**上行（告警 / 状态推送）仍只走 MQTT** —— HTTP 是纯请求-响应。
+
 ---
 
 ## 三、可靠性机制清单
@@ -180,6 +199,11 @@ MQTT 强行套到低性能 MCU 上也**能做**，只是不划算 —— 那是�
 ⇒ **一台走 HTTP 的设备当插件，和一台走 MQTT 的设备当插件，在架构上是同一件事。**
 把"不做通用路由"读成"所以做不到插件化"，是读反了。
 
+**HTTP 有两种形态，别混**：大多数设备是**插件挂总线型**（插件在 Pi 上，把设备的 HTTP 接口翻译成
+`hub/command/<设备>`）；另一类是**设备直连 HTTP**（设备自己提供控制端点，接入方点对点直连，
+不经 Pi、不经 broker —— [HTTP-DIRECT-CONTRACT.md](HTTP-DIRECT-CONTRACT.md)）。
+两者在架构上是同一件事：指令与契约归设备，核心零改动。
+
 **代码层的现状**：分工已经落到目录上 —— `core/` 只保留**与设备无关**的
 行情 / 天气 / 企微基类 / MQTT 守卫；每台设备一个自包含目录
 （[`devices/smalltv/`](../devices/smalltv/)、[`devices/p4/`](../devices/p4/)、
@@ -218,6 +242,8 @@ MQTT 强行套到低性能 MCU 上也**能做**，只是不划算 —— 那是�
 |---|---|
 | **P4 无用户鉴权** | `hub/chat/p4` 靠 mTLS + ACL 做「设备级信任」，不是「用户级鉴权」—— 拿到 P4 的人就能对 Agent 说任何话。家庭内部可接受，带出门需评估 |
 | **HTTP 无认证** | `5000` 只有 IP 白名单，没有 token / 签名。仅限受信网段 + 绑设备固定 IP |
+| **直连 HTTP 是明文 token** | 设备侧 `POST /api/control` 用每设备一个 Bearer token（不是 TLS）；仅受信局域网、绝不做端口转发。单 token = 整张命令表，无 per-client ACL |
+| **直连 HTTP 参考实现只有 P4 同步路径** | 202 / `GET /api/control/result` 的异步契约未实装；C3 与小车的设备侧端点未做；接入方（比特）未做 transport 适配。逐条见 [HTTP-DIRECT-CONTRACT.md §11](HTTP-DIRECT-CONTRACT.md#11--已知限制) |
 | **推送单目标** | `get_target_chat()` 一次只推一个会话，没按告警类型分流 |
 | **一进程一设备** | `devices/*/` 的适配器一个进程只订阅自己的主题；**同型号的第二台**要再起一个 unit 实例（换 `DEVICE_ID`）。这是刻意的：爆炸半径隔离优先于省进程 |
 | **回执扫描有复制** | 三个 bot 共用基类，但 `_sweep_pending`（超时话术按设备不同）与扫描线程在 P4 / 小车目录里各有一份；抽成「基类钩子 + 只覆写话术」尚未做 |
@@ -235,6 +261,7 @@ MQTT 强行套到低性能 MCU 上也**能做**，只是不划算 —— 那是�
 | 安全边界、ACL 全文、HTTP 加固路线 | [SECURITY.md](SECURITY.md) |
 | 从零部署、端口、配置键、设备清单 | [DEPLOY.md](../deploy/DEPLOY.md) |
 | 怎么接一台新设备（插件边界与六格表） | [DEVICE-PLUGIN.md](DEVICE-PLUGIN.md) |
+| 直连 HTTP 第二传输：信封 / 端点 / 同步异步 / token / 幂等 / 寻址 / 限制 | [HTTP-DIRECT-CONTRACT.md](HTTP-DIRECT-CONTRACT.md) |
 | P4 的主题 / 报文 / 超时契约 | P4 仓 [docs/mqtt-contract.md](https://github.com/Ly-Systems-Lab/Agent-Ops-P4-Terminal/blob/main/docs/mqtt-contract.md) |
 | 外部接入方怎么安全反控设备 | [`win-agent/`](../win-agent/) |
 | AO 系统的顶层设计与协同约定 | [Agent-Ops-Architecture](https://github.com/Ly-Systems-Lab/Agent-Ops-Architecture) |

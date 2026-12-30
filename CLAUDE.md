@@ -30,6 +30,7 @@
 | 对外门面 / AO 系统位置 / 快速上手 | [`README.md`](./README.md) |
 | 物理世界数据面规约（可靠 / 安全 / 隔离） | [`docs/DATA-PLANE-CHARTER.md`](./docs/DATA-PLANE-CHARTER.md) |
 | 逻辑闭环、可靠性机制、架构边界 | [`docs/ARCHITECTURE.md`](./docs/ARCHITECTURE.md) |
+| 直连 HTTP 第二传输契约（信封 / 端点 / 同步异步 / token / 幂等 / 寻址 / 限制） | [`docs/HTTP-DIRECT-CONTRACT.md`](./docs/HTTP-DIRECT-CONTRACT.md) |
 | 安全边界、ACL 全文、HTTP 加固路线 | [`docs/SECURITY.md`](./docs/SECURITY.md) |
 | 部署实况：单元、端口、配置键、设备清单 | [`deploy/DEPLOY.md`](./deploy/DEPLOY.md)（最厚的一本账） |
 | P4 接入契约（主题/报文/超时/反控） | 另一个仓：`Agent-Ops-P4-Terminal` 的 `docs/mqtt-contract.md` |

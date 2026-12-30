@@ -18,7 +18,8 @@
 
 ## 一、MQTT 主线：TLS + 双向证书 + ACL（本项目重心）
 
-**MQTT 是设计上唯一被信任的设备通道**，安全能力全部实装，不是占位：
+**MQTT 是主线的设备通道**，安全能力全部实装，不是占位
+（设备侧另有一条明确收窄的直连 HTTP 第二传输，见 §二之二）：
 
 ```ini
 listener 8883 0.0.0.0
@@ -114,6 +115,31 @@ C3 来取数（`/api/stock*`、`/api/weather`）时，Pi 把它的真实源 IP �
 
 ---
 
+## 二之二、直连 HTTP 控制面（设备侧，不经 Pi）
+
+上面 §一 / §二 讲的是 **Pi / broker 这一侧**（MQTT 主线 + Pi 的 `:5000`）。
+**直连 HTTP 是设备侧的一条独立通道**：接入方直接对设备说话，不经 Pi、不经 broker
+（契约 [HTTP-DIRECT-CONTRACT.md](HTTP-DIRECT-CONTRACT.md)；参考实现 = P4 固件的 `:8080`）。
+
+| 项 | 现状 |
+|---|---|
+| 端口 / 路径 | 设备 `:8080`：`POST /api/control`、`GET /api/control/ping`（异步 `GET /api/control/result` 仅契约） |
+| 鉴权 | `Authorization: Bearer <token>` —— **每台设备一个共享 token**，存在设备本地（P4：NVS `httpctl/token`） |
+| token 规则 | 可见 ASCII（0x21~0x7E），1~63 字符；**留空 = 关闭**（命令一律 `503 not_configured`）；改 token 热生效（不用重启） |
+| 失败表现 | 无 / 错 token ⇒ `401 unauthorized`；日志只说「鉴权失败」，**不打印 token**；比较用常数时间比较 |
+| 探活 | `GET /api/control/ping` **不需要 token**，只回 `configured: true/false`，不含敏感信息 |
+| 传输 | **明文 HTTP、无 TLS** —— 仅受信任局域网；token 明文过网；无时间戳 / 签名 / 防重放（除 60 s `id` 幂等） |
+| 权限粒度 | **一个 token = 整张命令表**；没有 per-client / per-command ACL，没有审计 |
+
+**边界：**
+
+- **绝不做端口转发 / 公网暴露。** 要跨网访问，走 VPN，或回到 MQTT 主线（8883：TLS + 双向证书 + ACL）。
+- 设备 token **不进仓、不进日志、不进示例**；文档与样例里一律 `<token>` / `<REDACTED>`。
+- 想立即收回直连能力：**把设备上的 token 清空**（P4：Hub 设置 → HTTP Token 留空保存）⇒ 全部命令 503。
+- 需要分工 / 分级授权时，直连 HTTP 不是合适的工具 —— 用 MQTT 的 ACL 角色（§一，六个角色）。
+
+---
+
 ## 三、凭据与进程隔离
 
 - **凭据一个都不进仓**：`.env`、`*.key`、`*.crt`、`passwd` 全部 `.gitignore`；
@@ -128,7 +154,8 @@ C3 来取数（`/api/stock*`、`/api/weather`）时，Pi 把它的真实源 IP �
 
 ## 四、红线
 
-- **不要把任何端口转发到公网。** 尤其 `5000` —— 白名单之外没有第二道门。
+- **不要把任何端口转发到公网。** 尤其 `5000` —— 白名单之外没有第二道门；
+  设备侧直连 HTTP（`:8080`）同样**只限受信局域网**（明文 + 共享 token，见 §二之二）。
 - **白名单默认只含回环**；放开前务必确认你在给谁开门。
 - **`8883` 面向的是受信任局域网。** 要跨网访问，请自行加 VPN。
 - **`observer` 只给本机排障**，不要分配给任何外部设备。
@@ -140,6 +167,9 @@ C3 来取数（`/api/stock*`、`/api/weather`）时，Pi 把它的真实源 IP �
 ---
 
 ## 五、路线图：HTTP 加固（尚未实现，欢迎 PR）
+
+> 本节只针对 **Pi 的 `:5000` Flask API**（§二）。**设备侧的直连 HTTP 已经带 Bearer token**
+> （§二之二）—— 两者不是同一条路，别把这里的「尚未认证」套到设备侧，也别把设备侧的 token 当 Pi API 的门。
 
 HTTP 层缺认证这件事我们不打算长期留着，计划是：
 

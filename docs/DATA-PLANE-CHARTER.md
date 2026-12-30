@@ -43,8 +43,11 @@
 
 **默认不信任任何设备。**
 
-设备通道只走 **TLS 1.2 + 双向证书 + 账号密码 + 按主题收窄的 ACL**；
+主线的设备通道走 **TLS 1.2 + 双向证书 + 账号密码 + 按主题收窄的 ACL**；
 明文口只绑回环，出不了这台机器。
+另有一条**点对点直连 HTTP 第二传输**（不经 broker、不经过 Pi）：只在受信局域网、每台设备一个共享 token、
+可随时留空关闭 —— 它是「没有 Pi / Pi 不在场」时的第二传输，不是总线的主通道
+（[HTTP-DIRECT-CONTRACT.md](HTTP-DIRECT-CONTRACT.md)）。
 
 **为什么。**
 
@@ -61,6 +64,7 @@
 | 明文口出不了机器 | `1883` 只绑 `127.0.0.1`（`per_listener_settings true`） |
 | 凭据不进仓 | `.env` / `*.key` / `*.crt` / `passwd` 全部 gitignore；仓里只有 `<REDACTED>` |
 | HTTP 只是最小闭环 | `5000` 只有 IP 白名单（默认仅回环），**没有认证**；仅限受信网段 |
+| 直连 HTTP 不是敞口 | 设备侧 `:8080` 要 `Authorization: Bearer <token>`；留空 = 关闭；仅受信局域网、明文、不做端口转发 |
 
 > 详细配置、ACL 全文与 HTTP 加固路线：[SECURITY.md](SECURITY.md)。
 
@@ -83,7 +87,9 @@
 
 **传输方式按设备资源选，不强制。** 低性能 MCU 用 HTTP 更划算；跑得动 MQTT 就上 MQTT。
 一台走 HTTP 的设备当插件，和一台走 MQTT 的设备当插件，在架构上是同一件事。
-契约见 [DEVICE-PLUGIN.md](DEVICE-PLUGIN.md)。
+设备也可以走**直连 HTTP 第二传输**（点对点、不经 broker）——
+指令表与回执仍是它自己那一套，核心与插件体系一行不改。
+契约见 [DEVICE-PLUGIN.md](DEVICE-PLUGIN.md) 与 [HTTP-DIRECT-CONTRACT.md](HTTP-DIRECT-CONTRACT.md)。
 
 **怎么检验。**
 

@@ -379,6 +379,7 @@ AO 侧没有常驻进程 —— 删掉它，底座照常工作。见 [`integrati
 | 安全边界、ACL、HTTP 加固路线 | [docs/SECURITY.md](docs/SECURITY.md) |
 | 从零部署、端口、配置键 | [deploy/DEPLOY.md](deploy/DEPLOY.md) |
 | 怎么接一台新设备（插件边界） | [docs/DEVICE-PLUGIN.md](docs/DEVICE-PLUGIN.md) |
+| 直连 HTTP 第二传输（点对点、不经 broker）：信封 / 端点 / token / 幂等 / 限制 | [docs/HTTP-DIRECT-CONTRACT.md](docs/HTTP-DIRECT-CONTRACT.md) |
 | 把手机上的 DSH 接成远端 Agent 端点（dsh-Go 插件） | [integrations/dsh-go/README.md](integrations/dsh-go/README.md) |
 | P4 的主题 / 报文 / 超时契约 | P4 仓 [`docs/mqtt-contract.md`](https://github.com/Ly-Systems-Lab/Agent-Ops-P4-Terminal/blob/main/docs/mqtt-contract.md) |
 | 企微机器人怎么建、怎么接 | [ai-agent-wecom/README.md](ai-agent-wecom/README.md) |
