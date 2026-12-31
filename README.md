@@ -6,13 +6,13 @@
 
 <h1 align="center">Agent-Ops-Edge-Hub</h1>
 
-<p align="center"><b>基于 MQTT 的边缘通信底座 —— 指令下行到设备，事件上行给 Agent 与人</b></p>
+<p align="center"><b>以 MQTT 为主干、直连 HTTP 为第二传输的边缘通信底座 —— 指令下行到设备，事件上行给 Agent 与人</b></p>
 
 <p align="center">
   <a href="LICENSE"><img alt="License: Apache-2.0" title="许可证：Apache-2.0" src="https://img.shields.io/badge/license-Apache--2.0-2E7D32?style=flat-square"></a>
   <a href="docker/Dockerfile"><img alt="Python 3.11" title="运行时：Python 3.11（参考镜像与部署环境）" src="https://img.shields.io/badge/python-3.11-3776AB?style=flat-square&logo=python&logoColor=white"></a>
   <a href="requirements.txt"><img alt="Dependencies: 4" title="第三方依赖：4 个" src="https://img.shields.io/badge/dependencies-4-lightgrey?style=flat-square"></a>
-  <a href="docs/ARCHITECTURE.md"><img alt="Transport: MQTT" title="总线：MQTT 主干道" src="https://img.shields.io/badge/transport-MQTT-660066?style=flat-square"></a>
+  <a href="docs/ARCHITECTURE.md"><img alt="Transport: MQTT + HTTP" title="两条传输：MQTT 主干道 + 直连 HTTP 第二传输" src="https://img.shields.io/badge/transport-MQTT%20%2B%20HTTP-660066?style=flat-square"></a>
   <a href="docs/DEVICE-PLUGIN.md"><img alt="Devices: plug-in" title="一切皆插件：设备即自包含目录" src="https://img.shields.io/badge/devices-plug--in-blueviolet?style=flat-square"></a>
   <a href="docker/README.md"><img alt="Docker: headless base" title="底座容器化：镜像只装 core/" src="https://img.shields.io/badge/docker-headless%20base-2496ED?style=flat-square&logo=docker&logoColor=white"></a>
   <a href="integrations/dsh-go/README.md"><img alt="Integration: dsh-Go" title="dsh-Go 插件：手机上的 DSH 作为远端 Agent 端点" src="https://img.shields.io/badge/integration-dsh--go-0078D4?style=flat-square"></a>
@@ -20,11 +20,12 @@
 
 🔗 **AO 系统** · [🔌 数据面（本仓）](https://github.com/Ly-Systems-Lab/Agent-Ops-Edge-Hub) · [🔭 总蓝图 · Architecture](https://github.com/Ly-Systems-Lab/Agent-Ops-Architecture) · [🧠 控制面 · Nexus](https://github.com/Ly-Systems-Lab/Agent-Ops-Nexus)
 
-> **🎯 一句话定位：总线是主干道，其余都是路上的车。**
+> **🎯 一句话定位：MQTT 总线是主干道，直连 HTTP 是并行的第二条传输；其余都是路上的车。**
 
 | 部件 | 类比 | 在这里是什么 |
 |---|---|---|
-| **MQTT 总线** | **主干道** | 所有接入方唯一的公共面：只认主题与 ACL，不认彼此是谁 |
+| **MQTT 总线** | **主干道** | 多设备编排、事件上行、跨机接入的公共面：只认主题与 ACL，不认彼此是谁 |
+| **直连 HTTP** | **第二传输 · 点对点直达** | 接入方直接对设备 `POST /api/control`：不经 broker、无需部署服务器；每台设备一个 Bearer Token，**在端侧设备上设置** |
 | **物理设备** | 路上的车 · **插件上桥** | MCU / 平板 / 小车 / PC —— 协议各说各的，插件翻译成统一指令与回执 |
 | **告警 / 通知 / 监控** | 路上的车 · **原生上桥** | 底座自己的节律：轮询、阈值、定时快照、平台级投递，**不需要 Agent 在场** |
 | **入口 / 出口** | 路上的车 · **人在这里上车** | 人跟 Agent 说话、Agent 主动说话的地方；两者可以是同一个 |
@@ -35,9 +36,17 @@
 >
 > **控制面管「人怎么指挥 Agent」；本仓管「Agent 怎么和物理世界打交道」—— 命令下行，事件上行。**
 
+**两条传输，按需选一条或并用：**
+
+- **直连 HTTP（第二传输）** —— 不想折腾服务器、设备是低性能 MCU（省掉长连接与重连状态机）、局域网内点对点就能控：选它。
+  设备固件常驻一个轻量 HTTP 控制服务，接入方直接发 `POST /api/control`，不经 broker；契约见 [docs/HTTP-DIRECT-CONTRACT.md](docs/HTTP-DIRECT-CONTRACT.md)。
+- **MQTT 主干道（本仓）** —— 有自建服务器需求、要多设备编排 / 事件上行 / 跨机接入，或对隐私与安全性要求较高（TLS + 双向证书 + 按主题收窄的 ACL）：选它。
+
+两条路的信封、命令表、回执与错误码同一套，可同时启用，接入方按需选路。
+
 | 仓 | 角色 | 一句话 | 状态 |
 |---|---|---|---|
-| **本仓** · [`Agent-Ops-Edge-Hub`](https://github.com/Ly-Systems-Lab/Agent-Ops-Edge-Hub) | **数据面** · Agent ⇄ 物理世界 | 基于 MQTT 的边缘通信底座：指令下行到设备，事件上行给 Agent 与人 | 已公开 |
+| **本仓** · [`Agent-Ops-Edge-Hub`](https://github.com/Ly-Systems-Lab/Agent-Ops-Edge-Hub) | **数据面** · Agent ⇄ 物理世界 | 以 MQTT 为主干、直连 HTTP 为第二传输的边缘通信底座：指令下行到设备，事件上行给 Agent 与人 | 已公开 |
 | [`Agent-Ops-Nexus`](https://github.com/Ly-Systems-Lab/Agent-Ops-Nexus) | **控制面** · 人 ⇄ Agent | 把企业微信变成 Agent 的调度台：流式交互、进度管控、权限拦截 | 已公开 |
 | [`Agent-Ops-Architecture`](https://github.com/Ly-Systems-Lab/Agent-Ops-Architecture) | **总蓝图** | 分布式 Agent 编排规范：跨越数字与物理边界；《协同宣言》与人机协同约定 | 已公开 |
 
@@ -48,11 +57,18 @@
 
 ## 🎬 演示
 
+<p align="center">
+  <img src="assets/demo-bit-mobile.jpg" alt="一部手机两条传输：比特（AO Agent）手机端 Web 控制台按需启用 MQTT 或直连 HTTP；企业微信对话控制 P4 面板与平衡小车" width="100%">
+</p>
+
+一部手机，两条传输都通：比特（AO Agent）手机端 Web 控制台按需启用「设备控制 MQTT」或「设备控制 · 直连 HTTP」，
+企业微信对话里控制 P4 面板（开 / 关小智、放音乐）与平衡小车。
+
 **[▶ 一句话驱动三台端侧设备（36 秒）](https://www.bilibili.com/video/BV18Zx86KEDT/)**
 
 C3 小电视 → P4 触控面板 → 具身智能小车：一条自然语言指令，由 Agent 依次执行。
 
-🖼️ **[实拍图集 →](https://github.com/Ly-Systems-Lab/Agent-Ops-Architecture/blob/main/docs/showcase/README.md)** · 多设备控制回显、端侧预警推送
+🖼️ **[更多实图展示 →](https://github.com/Ly-Systems-Lab/Agent-Ops-Architecture/blob/main/docs/showcase/README.md)** · 多设备控制回显、端侧预警推送
 
 ---
 
@@ -100,6 +116,9 @@ sudo systemctl enable --now pihub-api pihub-devctl pihub-monitor pihub-wecom-bot
 - **接 ESP32-P4 面板（可选）**：[`devices/p4/README.md`](devices/p4/README.md)；
   主题 / 报文 / 超时契约在 P4 仓：
   [`docs/mqtt-contract.md`](https://github.com/Ly-Systems-Lab/Agent-Ops-P4-Terminal/blob/main/docs/mqtt-contract.md)。
+- **只想用直连 HTTP、不搭服务器（可选）**：跳过本节 —— 在设备上设好访问 Token（每台设备在自身配置里设置，
+  参考实现：P4 设置页 → `HTTP Token`），接入方按 [`docs/HTTP-DIRECT-CONTRACT.md`](docs/HTTP-DIRECT-CONTRACT.md)
+  填设备地址与同一串 Token 即可；**本仓不需要部署**。
 
 ### 底座怎么打包
 
@@ -150,6 +169,20 @@ sequenceDiagram
 **能力边界由 ACL 决定，不由接入方的自觉决定**：一套独立证书、一个独立角色、
 一段按主题收窄的授权，缺一样都做不了。见 **[win-agent/](win-agent/)**。
 
+### 第二条传输：直连 HTTP（点对点，不经 broker）
+
+不是每台设备都值得配一台服务器。**低性能 MCU / 不想折腾服务器**时，设备固件可以直接常驻一个
+HTTP 控制服务：接入方对 `POST http://<设备IP>:8080/api/control` 发指令，信封与回执和 MQTT 主线同形
+（`{v,id,cmd,arg}` → `{v,id,cmd,ok[,closed][,error]}`），命令表、错误码也同一套。
+它不经过本仓 —— 本仓只定义契约，**不中转、不代理**。
+
+**访问 Token 归端侧设备**：每台设备在自己的配置里设一个 Token（参考实现：P4 设置页 → `HTTP Token`；
+**留空 = 关闭**直连 HTTP），接入方只是把同一串 Token 填进自己的配置 —— 不由本仓或服务器下发、也没有默认值。
+它是明文 HTTP + 单个共享 Token（无按客户端分级的 ACL）：**仅限受信局域网，绝不做端口转发**；
+要 mTLS、主题级 ACL 与事件上行，走 MQTT 主干道。
+
+契约（端点 / 限长 / 幂等 / 状态码 / 已知限制）：**[docs/HTTP-DIRECT-CONTRACT.md](docs/HTTP-DIRECT-CONTRACT.md)**。
+
 > 逐环详解、可靠性机制清单与架构边界：**[docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)**。
 
 ---
@@ -175,35 +208,13 @@ sequenceDiagram
 但它在总线上并不缺席：Pi 侧的插件收 `hub/command/smalltv` 的指令，翻译成 HTTP 送进设备；
 同一批股票告警则完全走总线 —— `monitor` 发 `hub/alert/stock/*`，底座 `notify` 投递到出口，与这台设备无关。
 **MQTT 是主干，不是唯一入口** —— 最后一跳用什么形状，由设备能承受什么决定，插件负责翻译。
+**直连 HTTP 是并行的第二条传输**：设备自己提供控制端点，接入方点对点直连，不经 Pi、不经 broker
+（见上文「逻辑闭环」的第二条传输）。
 这就是「按能力适配」：不是让设备来适配我们。
 
 **门槛不是算力，是开放性。** 只认厂商云 API 的设备、没有 IP 的设备，不是接不进来，
 而是接在网关节点后面（网关本身就是上面某一格）。算力再强，厂商锁死就进不来；
 算力再小，只要可编程就进得去 —— MCU 级和 PC 级用的是同一套契约。
-
-**Agent 也可以长在别人的运行时里。** 手机上的 DSH（dsh-Go）通过一个**只跑在上游公开扩展点上、
-不改上游源码**的插件接入总线：主动出站连 broker、收 `ask` / `status` / `stop`、回 ack、报 retained 状态。
-AO 侧没有常驻进程 —— 删掉它，底座照常工作。见 [`integrations/`](integrations/)。
-
-### 📱 移动端 Agent 端点 · dsh-Go
-
-手机上的 **DSH**（跑在 [dsh-Go](https://github.com/ccch1mneyyy/dsh-go) 引擎里）通过一个**只跑在上游公开扩展点上的插件**
-接入总线 —— 把 **Android 手机**变成 AO 的远端 Agent 端点，补上 AO 在移动端 Agent 的空白。AO 侧没有常驻进程；
-删除或停用适配层，底座照常工作，只是少一个移动端 Agent 接入点。
-
-- **已验证（0.3.0 · 2026-12-14 真机 + 真 Pi）**：`status` / `ask` / `stop` 端到端（含 busy / interrupted）、
-  mTLS（每设备客户端证书）+ 用户名/口令、入网包（Pi 打包 → 手机侧 DSH 自己装 → 人重启引擎）、失败路径。
-- **边界**：审批 / 交接卡弹在手机上，**需要人站在手机前**（AO 无法代答）；锁屏 12 h 仅在插电、未进 Doze 条件下通过；
-  默认 300 s 长任务未真长跑；不插电 / Doze / OEM 冻结取决于引擎与 ROM 省电策略。
-- **真机实录**：[App 内安装](integrations/dsh-go/docs/images/phone-install.jpg) ·
-  [引擎日志](integrations/dsh-go/docs/images/phone-engine-log.jpg) ·
-  详情见 **[integrations/dsh-go/README.md](integrations/dsh-go/README.md)**。
-
-<p align="center">
-  <a href="integrations/dsh-go/README.md"><img src="integrations/dsh-go/docs/images/phone-install.jpg" alt="App 内安装：底部显示 AO: 在线" width="260"></a>
-  &nbsp;&nbsp;
-  <a href="integrations/dsh-go/README.md"><img src="integrations/dsh-go/docs/images/phone-engine-log.jpg" alt="dsh-Go 本机引擎页：已连 mqtts 并订阅 hub/command/phone-01" width="260"></a>
-</p>
 
 **判据**：本地可达 + 能收一条指令、回一条回执。
 
@@ -215,10 +226,12 @@ AO 侧没有常驻进程 —— 删掉它，底座照常工作。见 [`integrati
 
 | 层 | 装什么 | 换掉它，谁受影响 |
 |---|---|---|
-| **总线** | MQTT broker + 按主题收窄的 ACL | 所有接入方 —— 这是唯一的公共面 |
+| **总线** | MQTT broker + 按主题收窄的 ACL | 所有经总线的接入方 —— 总线上的公共面 |
 | **核心** | `mqtt_guard`（回调异常兜底）、`monitor`（轮询与告警产出）、`notify`（把事推出去）、配置与库 | 没有它照常收发，只是没人看门、没人报事 |
 | **设备插件** | `devices/<name>/`：主题、指令解析、回执渲染、凭据、systemd 单元 | 只有它自己 |
 | **入口 / 出口** | 人与 Agent 打交道的那一侧：把话递给 Agent、以及 Agent 主动说话 —— **两者可以是同一个地方** | 只有它自己 |
+
+**直连 HTTP 不走这几层**：本仓只定义契约，设备固件自带控制端点，接入方点对点直连（见「逻辑闭环 · 第二条传输」）。
 
 <details>
 <summary>四层之间怎么耦合、入口和出口为什么可以重合（展开）</summary>
@@ -264,7 +277,37 @@ AO 侧没有常驻进程 —— 删掉它，底座照常工作。见 [`integrati
 
 ---
 
+## 📱 移动端 Agent 端点 · dsh-Go
+
+<details>
+<summary>展开：把 Android 手机上的 DSH 接成 AO 的远端 Agent 端点（真机已验证 · 边界 · 实录）</summary>
+
+**Agent 也可以长在别人的运行时里。** 手机上的 **DSH**（跑在 [dsh-Go](https://github.com/ccch1mneyyy/dsh-go) 引擎里）通过一个**只跑在上游公开扩展点上的插件**
+接入总线 —— 把 **Android 手机**变成 AO 的远端 Agent 端点，补上 AO 在移动端 Agent 的空白。AO 侧没有常驻进程；
+删除或停用适配层，底座照常工作，只是少一个移动端 Agent 接入点。
+
+- **已验证（0.3.0 · 2026-12-14 真机 + 真 Pi）**：`status` / `ask` / `stop` 端到端（含 busy / interrupted）、
+  mTLS（每设备客户端证书）+ 用户名/口令、入网包（Pi 打包 → 手机侧 DSH 自己装 → 人重启引擎）、失败路径。
+- **边界**：审批 / 交接卡弹在手机上，**需要人站在手机前**（AO 无法代答）；锁屏 12 h 仅在插电、未进 Doze 条件下通过；
+  默认 300 s 长任务未真长跑；不插电 / Doze / OEM 冻结取决于引擎与 ROM 省电策略。
+- **真机实录**：[App 内安装](integrations/dsh-go/docs/images/phone-install.jpg) ·
+  [引擎日志](integrations/dsh-go/docs/images/phone-engine-log.jpg) ·
+  详情见 **[integrations/dsh-go/README.md](integrations/dsh-go/README.md)**。
+
+<p align="center">
+  <a href="integrations/dsh-go/README.md"><img src="integrations/dsh-go/docs/images/phone-install.jpg" alt="App 内安装：底部显示 AO: 在线" width="260"></a>
+  &nbsp;&nbsp;
+  <a href="integrations/dsh-go/README.md"><img src="integrations/dsh-go/docs/images/phone-engine-log.jpg" alt="dsh-Go 本机引擎页：已连 mqtts 并订阅 hub/command/phone-01" width="260"></a>
+</p>
+
+</details>
+
+---
+
 ## 📐 物理世界数据面规约
+
+<details>
+<summary>展开：可靠 · 安全 · 隔离 —— 三条铁律与可检验判据</summary>
 
 > 总蓝图仓那份[《协同宣言》](https://github.com/Ly-Systems-Lab/Agent-Ops-Architecture/blob/main/docs/manifesto.md)
 > 讲的是「人怎么用 AI」。数据面面对的是另一件事：
@@ -290,12 +333,14 @@ AO 侧没有常驻进程 —— 删掉它，底座照常工作。见 [`integrati
 
 **默认不信任任何设备。** 设备通道只走 TLS 1.2 + 双向证书 + 账号密码 +
 按主题收窄的 ACL；明文口只绑回环，出不了这台机器。
+另有**点对点直连 HTTP 第二传输**（不经 broker）：只在受信局域网、每台设备一个共享 Token、
+留空 = 关闭，不是总线的主通道（见 [docs/HTTP-DIRECT-CONTRACT.md](docs/HTTP-DIRECT-CONTRACT.md)）。
 
 **为什么**：端侧设备是"被指挥的一方"，它暴露在局域网里、可能被拆开、可能被换掉。
 凭据泄露不该等于整台中控被接管。
 
 **怎么检验**：没有客户端证书连不上 8883；每台设备只能读写自己的主题，
-看不见别人的消息；1883 从局域网任何机器都连不上。
+看不见别人的消息；1883 从局域网任何机器都连不上；直连 HTTP 缺 Token / Token 不对 401、设备未设 Token 一律 503。
 
 ### 🧱 三 · 隔离：一台设备的失败，关在它自己的主题里
 
@@ -309,6 +354,8 @@ AO 侧没有常驻进程 —— 删掉它，底座照常工作。见 [`integrati
 
 **传输方式按设备资源选，不强制**：低性能 MCU 用 HTTP 更划算（省掉长连接与
 重连状态机）；跑得动 MQTT 的设备就上 MQTT（拿到 QoS 与按主题收窄的 ACL）。
+设备也可以走**直连 HTTP 第二传输**（点对点、不经 broker）—— 指令表与回执仍是它自己那一套，
+核心与插件体系一行不改。
 **这是选型，不是架构主张** —— 一台走 HTTP 的设备当插件，
 和一台走 MQTT 的设备当插件，在架构上是同一件事。
 
@@ -317,6 +364,8 @@ AO 侧没有常驻进程 —— 删掉它，底座照常工作。见 [`integrati
 契约见 [docs/DEVICE-PLUGIN.md](docs/DEVICE-PLUGIN.md)。
 
 > 全文与取舍依据：**[docs/DATA-PLANE-CHARTER.md](docs/DATA-PLANE-CHARTER.md)**。
+
+</details>
 
 ---
 
@@ -337,8 +386,9 @@ AO 侧没有常驻进程 —— 删掉它，底座照常工作。见 [`integrati
    本仓做幂等与冷却，但**最终责任在使用者**。
 2. **AI 会出错。** 指令来自 Agent / 大模型，可能幻觉、可能延迟。
    **请务必在人类监督下使用**；因 AI 幻觉或网络延迟导致的设备损坏或数据泄露，概不负责。
-3. **HTTP 端口没有认证。** `5000` 只有 IP 白名单，是**唯一**那道门。
-   仅限受信网段 + 绑设备固定 IP；**绝不要转发到公网**。
+3. **HTTP 接口都不是给公网用的。** `5000` 只有 IP 白名单、没有认证，是**唯一**那道门；
+   设备直连 HTTP 的 `:8080` 只有明文 Bearer Token（可留空关闭）。
+   两者都仅限受信局域网 + 绑设备固定 IP；**绝不要转发到公网**。
 4. **本仓不含固件与硬件资料。** ESP32 固件、外壳、接线属于设备本身，不在本仓。
 5. **有动力 / 高压部件的设备，必须保留独立的物理急停（E-Stop）。**
    软件协议（包括本仓）**不是安全回路** —— 急停是任何软件都无法替代的最后防线。

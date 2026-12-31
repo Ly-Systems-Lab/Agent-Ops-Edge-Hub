@@ -25,7 +25,7 @@ flowchart LR
 | 面 | 仓 | 管什么 |
 |---|---|---|
 | **控制面** | [`Agent-Ops-Nexus`](https://github.com/Ly-Systems-Lab/Agent-Ops-Nexus) | 把企微当作 Agent 的入口：消息 ⇄ Claude Code / OpenClaw |
-| **数据面（本仓）** | [`Agent-Ops-Edge-Hub`](https://github.com/Ly-Systems-Lab/Agent-Ops-Edge-Hub) | 把 MQTT 当作设备的入口：指令 ⇄ 端侧设备 |
+| **数据面（本仓）** | [`Agent-Ops-Edge-Hub`](https://github.com/Ly-Systems-Lab/Agent-Ops-Edge-Hub) | 以 MQTT 为主干、直连 HTTP 为第二传输：指令 ⇄ 端侧设备 |
 | 总蓝图 | [`Agent-Ops-Architecture`](https://github.com/Ly-Systems-Lab/Agent-Ops-Architecture) | 只放架构文档与人机协同基准 |
 
 **分工一句话**：控制面管「人怎么指挥 Agent」，数据面管「Agent 怎么指挥设备」。
@@ -243,7 +243,7 @@ MQTT 强行套到低性能 MCU 上也**能做**，只是不划算 —— 那是�
 | **P4 无用户鉴权** | `hub/chat/p4` 靠 mTLS + ACL 做「设备级信任」，不是「用户级鉴权」—— 拿到 P4 的人就能对 Agent 说任何话。家庭内部可接受，带出门需评估 |
 | **HTTP 无认证** | `5000` 只有 IP 白名单，没有 token / 签名。仅限受信网段 + 绑设备固定 IP |
 | **直连 HTTP 是明文 token** | 设备侧 `POST /api/control` 用每设备一个 Bearer token（不是 TLS）；仅受信局域网、绝不做端口转发。单 token = 整张命令表，无 per-client ACL |
-| **直连 HTTP 参考实现只有 P4 同步路径** | 202 / `GET /api/control/result` 的异步契约未实装；C3 与小车的设备侧端点未做；接入方（比特）未做 transport 适配。逐条见 [HTTP-DIRECT-CONTRACT.md §11](HTTP-DIRECT-CONTRACT.md#11--已知限制) |
+| **直连 HTTP 参考实现只有 P4 同步路径** | 202 / `GET /api/control/result` 的异步契约未实装；C3 与小车的设备侧端点未做。逐条见 [HTTP-DIRECT-CONTRACT.md §11](HTTP-DIRECT-CONTRACT.md#11--已知限制) |
 | **推送单目标** | `get_target_chat()` 一次只推一个会话，没按告警类型分流 |
 | **一进程一设备** | `devices/*/` 的适配器一个进程只订阅自己的主题；**同型号的第二台**要再起一个 unit 实例（换 `DEVICE_ID`）。这是刻意的：爆炸半径隔离优先于省进程 |
 | **回执扫描有复制** | 三个 bot 共用基类，但 `_sweep_pending`（超时话术按设备不同）与扫描线程在 P4 / 小车目录里各有一份；抽成「基类钩子 + 只覆写话术」尚未做 |
